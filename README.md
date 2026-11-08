@@ -14,6 +14,10 @@ yum install -y argo-scg
 
 ## Configuration
 
+For a local Rocky 9 environment with a connected Sensu backend and agent, see
+the [Docker development setup](docker/README.md). It includes editable local
+POEM/WebAPI fixtures and a working ARGO-SCG example.
+
 Configuration is stored in file `/etc/argo-scg/scg.conf`. It consists of minimum of two sections: `[GENERAL]` section and at least one tenant section `[<tenant_name>]`. It is possible to have multiple tenant sections, one per each tenant you need to configure, each with tenant name set as section name. Tool will set up one namespace for each tenant in the configuration file.
 
 ### GENERAL section
