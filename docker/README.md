@@ -40,6 +40,37 @@ Rocky packages and Sensu RPMs from the official `sensu/stable` repository.
 Build arguments can select a Sensu version through `SENSU_VERSION`; leaving it
 empty installs the current stable backend, agent, and CLI packages.
 
+Compose automatically loads `docker/.env` for this project. `.env.example` is a
+template and is not loaded automatically. To create your local settings:
+
+```sh
+cp .env.example .env
+```
+
+Useful settings include:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SENSU_ADMIN_USER` | `admin` | Initial Sensu administrator username |
+| `SENSU_ADMIN_PASSWORD` | `scg-dev-password` | Initial Sensu administrator password |
+| `SENSU_UI_PORT` | `3000` | Host port for the web UI |
+| `SENSU_API_PORT` | `8080` | Host port for the backend HTTP API |
+| `SENSU_AGENT_PORT` | `8081` | Host port for the backend WebSocket listener |
+| `SENSU_VERSION` | empty | Optional Sensu RPM version to install at build time |
+| `DEFAULT_SHELL` | `/bin/bash` | Login shell assigned to the image's `user` account at build time |
+
+Variables exported in your host shell take precedence over `.env`. When running
+from the repository root, you can select the file explicitly:
+
+```sh
+docker compose --env-file docker/.env -f docker/compose.yaml up --build -d
+```
+
+Changing `DEFAULT_SHELL` or `SENSU_VERSION` requires rebuilding the image. The
+selected shell must be installed in the image; the current Dockerfile does not
+install zsh. `DEFAULT_SHELL` sets the account's login shell, not the command used
+by `docker compose exec sensu bash` or the container entrypoint.
+
 Open <http://localhost:3000> and select namespace `dev`.
 
 Default login:
@@ -51,12 +82,23 @@ Host ports are bound to `127.0.0.1`. The example uses HTTP and development
 credentials. Agent communication stays on the container's loopback interface;
 embedded etcd ports are not published. No systemd or privileged container is
 needed. The processes run as root inside this development container, including
-the probes.
+the probes. The Dockerfile also creates a `user` account with UID/GID 1000;
+creating that account does not switch the entrypoint or default exec user away
+from root.
 
 The entrypoint initializes the backend, creates an API key and namespace, starts
 the agent, waits for its registration, and loads the demo on the first start.
 It supervises all three long-running processes and shuts them down on SIGTERM.
-Health checks require a recent agent keepalive and a working fixture server.
+There is no Docker `HEALTHCHECK`. Therefore, `docker compose up --wait` waits for
+the container to be running, not for Sensu bootstrap to finish. Before invoking
+SCG commands, wait for this message in `docker compose logs -f sensu`:
+
+```text
+SCG development environment ready. UI :3000; API :8080; namespace dev.
+```
+
+`docker compose ps` reports container state; use the smoke script below to
+verify the working backend, agent, and generated checks.
 
 ## Verify and inspect
 
@@ -114,6 +156,93 @@ scripts whose host executable bit is not set.
 The unit tests run from `/tmp` because some tests create temporary configuration
 files in their working directory and the checkout mount is read-only.
 
+## Develop SCG with live source edits
+
+With Compose, the repository bind mount makes saved host edits immediately
+visible inside the running container:
+
+```text
+Host checkout                     Container
+-------------                     ---------
+modules/generator.py  ---------->  /workspace/modules/generator.py
+modules/sensu.py      ---------->  /workspace/modules/sensu.py
+exec/scg-reload.py    ---------->  /workspace/exec/scg-reload.py
+tests/               ---------->  /workspace/tests/
+docker/fixtures/     ---------->  /workspace/docker/fixtures/
+```
+
+The `:ro` mount prevents container processes from writing to the checkout. You
+can still edit the files normally with your host editor. The mount covers the
+source snapshot copied into the image, so rebuilding is unnecessary for ordinary
+SCG source edits.
+
+Each new SCG command starts a Python process that imports your current code.
+Existing running Python processes do not automatically reload their imports.
+There is no file watcher that runs SCG when you save a file: Sensu keeps its
+previously stored checks and entities until you run synchronization again.
+
+```text
+Edit and save SCG source on host
+              |
+              v
+Container sees the edited files immediately
+              |
+              v
+Run unit tests using the edited source
+              |
+              v
+Run sync.py: SCG generates and applies configuration to Sensu
+              |
+              v
+Execute checks and inspect real agent events
+```
+
+For example, after editing `modules/generator.py`, run these from `docker/`:
+
+```sh
+# Run the current tests inside Rocky 9.
+docker compose exec -w /tmp sensu \
+  python3 -m unittest discover -s /workspace/tests
+
+# Generate and apply configuration using your current SCG source.
+docker compose exec sensu python3 /workspace/docker/sync.py
+
+# Inspect the resulting check in the backend.
+docker compose exec sensu \
+  sensuctl check info scg.dev.url --namespace dev --format json
+
+# Trigger actual agent execution and verify the demo results.
+docker compose exec sensu python3 /workspace/docker/smoke.py
+```
+
+To verify which source Python imports:
+
+```sh
+docker compose exec sensu python3 -c \
+  'import os, argo_scg.generator; print(os.path.realpath(argo_scg.generator.__file__))'
+```
+
+The result should be `/workspace/modules/generator.py`.
+
+| What you edit | How to exercise the change |
+| --- | --- |
+| Existing SCG modules or command scripts | Run the command again; synchronize if it generates Sensu configuration |
+| Unit tests | Run the tests again |
+| Fixture JSON files | Synchronize; the server reads JSON on every request |
+| Local probe code | Execute the check again |
+| `fixtures.py` or `start.py` | Restart the container to load the edited Python code |
+| Backend or agent YAML | Restart; agent entity settings already stored in Sensu may also need an API update |
+| Dockerfile, installed dependencies, or build arguments | Rebuild the image and recreate the container |
+| Compose ports, environment, or mounts | Run `docker compose up -d --force-recreate` |
+
+Command wrappers are created at image build time. If you add a new script under
+`exec/`, you can immediately run it as
+`docker compose exec sensu python3 /workspace/exec/your-script`; rebuild to create
+a command wrapper for its name.
+
+The existing smoke script specifically tests the demo URL override and fallback
+paths. Add tests or adapt the demo fixtures and verification for your new feature.
+
 ## Edit fixtures and synchronize
 
 The fixture service reads JSON files for each request; editing these files on the
@@ -161,6 +290,33 @@ Startup seeds the demo once. Subsequent restarts preserve your Sensu changes.
 Use `sync.py` whenever you want to reapply the fixtures. Changes to the startup
 or agent configuration files require a container restart. Dockerfile changes
 require a rebuild.
+
+## Restart, rebuild, and recreate
+
+From `docker/`, restart processes after changing their startup code or YAML:
+
+```sh
+docker compose restart sensu
+```
+
+To rebuild the image and recreate the container, using cached build layers where
+possible:
+
+```sh
+docker compose up --build -d --force-recreate
+```
+
+To rebuild without cached layers and check for a newer Rocky 9 base image:
+
+```sh
+docker compose build --no-cache --pull
+docker compose up -d --force-recreate
+```
+
+`--force-recreate` alone does not rebuild an image, and `restart` does not apply
+changed Compose environment variables or mounts. These commands preserve the
+named volumes and their Sensu data. Wait for the startup completion message
+before running synchronization or smoke checks.
 
 ## Configuration and API access
 
@@ -238,6 +394,11 @@ docker run -d --name argo-scg-dev --init \
 The image contains a snapshot of the source, tests, and fixtures. Compose adds
 the live checkout mount for development. To use a live mount with `docker run`,
 also pass `-v "$PWD:/workspace:ro"`.
+
+Plain `docker build` does not load `.env`. Pass build settings explicitly, for
+example `--build-arg DEFAULT_SHELL=/bin/bash` or
+`--build-arg SENSU_VERSION=6.15.0`. Without a live source mount, source changes
+require rebuilding and recreating the container.
 
 ## References
 
