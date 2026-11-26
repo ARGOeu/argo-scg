@@ -7,6 +7,7 @@ services:
       dockerfile: docker/Dockerfile
       args:
         SENSU_VERSION: ${SENSU_VERSION:-}
+        DEFAULT_SHELL: ${DEFAULT_SHELL:-/bin/bash}
     image: argo-scg-sensu-dev:rocky9
     init: true
     hostname: scg-dev

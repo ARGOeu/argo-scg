@@ -1,5 +1,14 @@
 FROM rockylinux:9
 
+ARG DEFAULT_SHELL=/bin/bash
+
+RUN groupadd -g 1000 user \
+    && useradd -u 1000 -g 1000 -m -d /home/user -s "${DEFAULT_SHELL}" user
+
+RUN passwd -d root
+RUN echo "user ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+RUN echo "Defaults	env_keep += \"PYTHONPATH\"" >> /etc/sudoers
+
 # Leave empty for the current stable RPMs, or pass e.g. --build-arg SENSU_VERSION=6.15.0.
 ARG SENSU_VERSION=""
 RUN dnf -y install ca-certificates curl-minimal python3 python3-requests procps-ng iproute less \
