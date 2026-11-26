@@ -40,6 +40,4 @@ ENV PYTHONPATH=/opt/scg-source \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 EXPOSE 3000 8080 8081
-HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=6 \
-    CMD ["python3", "/workspace/docker/healthcheck.py"]
 ENTRYPOINT ["python3", "/workspace/docker/start.py"]
