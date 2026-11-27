@@ -3,24 +3,20 @@ SPECFILE=${PKGNAME}.spec
 
 PKGVERSION=$(shell grep -s '^Version:' $(SPECFILE) | sed -e 's/Version: *//')
 
-srpm: dist
-	rpmbuild -ts --define='dist .el7' ${PKGNAME}-${PKGVERSION}.tar.gz
+srpm: sdist
+	rpmbuild -ts --define='dist .el9' ${PKGNAME}-${PKGVERSION}.tar.gz
 
-rpm: dist
+rpm: sdist
 	rpmbuild -ta ${PKGNAME}-${PKGVERSION}.tar.gz
-
-dist:
-	rm -rf dist
-	python3 setup.py sdist
-	mv dist/${PKGNAME}-${PKGVERSION}.tar.gz .
-	rm -rf dist
-
-sources: dist
 
 wheel-prod: clean
 	poetry install --no-root --with devel; \
 	poetry run python3 -m build -w
 
+sdist: clean
+	poetry install --no-root --with devel; \
+	poetry run python3 -m build -s
+	mv -f dist/*.tar.gz .
 
 wheel-devel: clean
 	@if [ -z "$$BUILD_VER" ]; then \
