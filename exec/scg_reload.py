@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import argparse
 import json
 import sys
@@ -246,7 +245,3 @@ def main():
     except Exception as e:
         logger.error(f"{str(e)}")
         logger.info("Exiting...")
-
-
-if __name__ == "__main__":
-    main()
