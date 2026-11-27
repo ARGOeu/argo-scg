@@ -3,6 +3,12 @@
 
 # symlink folder
 argo_scg
+argo_scg.egg-info
+
+__pycache__
+build
+dist
+tmp
 
 # pycache
 */__pycache__
