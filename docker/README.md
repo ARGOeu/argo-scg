@@ -57,7 +57,7 @@ Useful settings include:
 | `SENSU_API_PORT` | `8080` | Host port for the backend HTTP API |
 | `SENSU_AGENT_PORT` | `8081` | Host port for the backend WebSocket listener |
 | `SENSU_VERSION` | empty | Optional Sensu RPM version to install at build time |
-| `DEFAULT_SHELL` | `/bin/bash` | Login shell assigned to the image's `user` account at build time |
+| `USER_SHELL` | `/bin/bash` | Login shell assigned to the image's `user` account at build time |
 
 Variables exported in your host shell take precedence over `.env`. When running
 from the repository root, you can select the file explicitly:
@@ -66,9 +66,9 @@ from the repository root, you can select the file explicitly:
 docker compose --env-file docker/.env -f docker/compose.yaml up --build -d
 ```
 
-Changing `DEFAULT_SHELL` or `SENSU_VERSION` requires rebuilding the image. The
+Changing `USER_SHELL` or `SENSU_VERSION` requires rebuilding the image. The
 selected shell must be installed in the image; the current Dockerfile does not
-install zsh. `DEFAULT_SHELL` sets the account's login shell, not the command used
+install zsh. `USER_SHELL` sets the account's login shell, not the command used
 by `docker compose exec sensu bash` or the container entrypoint.
 
 Open <http://localhost:3000> and select namespace `dev`.
@@ -396,7 +396,7 @@ the live checkout mount for development. To use a live mount with `docker run`,
 also pass `-v "$PWD:/workspace:ro"`.
 
 Plain `docker build` does not load `.env`. Pass build settings explicitly, for
-example `--build-arg DEFAULT_SHELL=/bin/bash` or
+example `--build-arg USER_SHELL=/bin/bash` or
 `--build-arg SENSU_VERSION=6.15.0`. Without a live source mount, source changes
 require rebuilding and recreating the container.
 

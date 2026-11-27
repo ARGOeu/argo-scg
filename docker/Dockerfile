@@ -1,9 +1,9 @@
 FROM rockylinux:9
 
-ARG DEFAULT_SHELL=/bin/bash
+ARG USER_SHELL=/bin/bash
 
 RUN groupadd -g 1000 user \
-    && useradd -u 1000 -g 1000 -m -d /home/user -s "${DEFAULT_SHELL}" user
+    && useradd -u 1000 -g 1000 -m -d /home/user -s "${USER_SHELL}" user
 
 RUN passwd -d root
 RUN echo "user ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
