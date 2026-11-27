@@ -10,6 +10,7 @@ authors = [
 ]
 description = """Tool that generates configuration for Sensu entities,
                  checks and namespaces on ARGO mon boxes."""
+# pin the version to match Rocky 9 python3-requests pkg
 dependencies = [
    "requests == 2.25.1"
 ]
@@ -33,6 +34,10 @@ setuptools = "*"
 
 [project.scripts]
 "scg-reload" = "argo_scg.exec.scg_reload:main"
+"scg-ack" = "argo_scg.exec.scg_ack:main"
+"sensu-events" = "argo_scg.exec.sensu_events:main"
+"scg-run-check" = "argo_scg.exec.scg_run_check:main"
+"sensu2publisher" = "argo_scg.exec.sensu2publisher:main"
 
 [tool.setuptools]
 packages = [
