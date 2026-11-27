@@ -1,0 +1,3 @@
+include argo_scg.spec
+include version.py
+include exec/scg-ack.py exec/scg-reload.py exec/scg-run-check exec/sensu-events exec/sensu2publisher.py
