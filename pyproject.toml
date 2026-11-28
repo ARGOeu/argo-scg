@@ -8,8 +8,7 @@ authors = [
 	{ name = "Adam Ergotic", email ="aergotic@srce.hr" },
 	{ name = "Daniel Vrcic", email ="dvrcic@srce.hr" }
 ]
-description = """Tool that generates configuration for Sensu entities,
-                 checks and namespaces on ARGO mon boxes."""
+description = "Tool that generates configuration for Sensu entities, checks and namespaces on ARGO mon boxes."
 # pin the version to match Rocky 9 python3-requests pkg
 dependencies = [
    "requests == 2.25.1"
