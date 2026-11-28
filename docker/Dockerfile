@@ -73,8 +73,8 @@ COPY modules/ /workspace/modules/
 COPY exec/ /workspace/exec/
 COPY tests/ /workspace/tests/
 COPY docker/ /workspace/docker/
-RUN mkdir -p /opt/scg-source /var/log/argo-scg /etc/argo-scg /var/lib/scg-dev \
-    && ln -s /workspace/modules /opt/scg-source/argo_scg \
+RUN mkdir -p /opt/scg-install /var/log/argo-scg /etc/argo-scg /var/lib/scg-dev \
+    && ln -s /workspace/modules /opt/scg-install/argo_scg \
     && for script in /workspace/exec/*; do \
          name=$(basename "$script"); \
          printf '#!/bin/sh\nexec python3 "/workspace/exec/%s" "$@"\n' "$name" > "/usr/local/bin/$name"; \
@@ -85,9 +85,9 @@ RUN sudo python3.9 -m venv /opt/argo-scg/
 RUN sudo sh -c '\
   . /opt/argo-scg/bin/activate \
   && pip install -U pip'
-RUN chown user:user /opt/argo-scg
+RUN chown user:user -R /opt/argo-scg
 
-ENV PYTHONPATH=/opt/scg-source \
+ENV PYTHONPATH=/opt/scg-install \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/argo-scg/bin/
