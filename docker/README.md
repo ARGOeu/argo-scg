@@ -2,8 +2,10 @@
 
 A single Rocky Linux 9 container runs Sensu backend, Sensu agent, and a local
 POEM/WebAPI fixture server. `sensuctl` and the ARGO-SCG commands are available
-inside the container. Compose mounts this checkout read-only at `/workspace`,
-so source edits made on the host are immediately available inside the container.
+inside the container. Compose mounts this checkout read-only at `/workspace`
+for execution and read-write at `/home/user/argo-scg-source` for development.
+Source edits through either the host or the writable mount are immediately
+available to commands running from `/workspace`.
 
 ```text
 Host browser / curl
@@ -30,6 +32,7 @@ Rocky 9 container
 From the repository root:
 
 ```sh
+touch "$HOME/.docker_zsh_history"
 cd docker
 # Optional: copy .env.example to .env and change credentials or host ports.
 docker compose up --build -d --wait
@@ -58,6 +61,7 @@ Useful settings include:
 | `SENSU_AGENT_PORT` | `8081` | Host port for the backend WebSocket listener |
 | `SENSU_VERSION` | empty | Optional Sensu RPM version to install at build time |
 | `USER_SHELL` | `/bin/bash` | Login shell assigned to the image's `user` account at build time |
+| `DOTFILES` | `false` | Reserved example setting; currently not connected to a build argument or startup action |
 
 Variables exported in your host shell take precedence over `.env`. When running
 from the repository root, you can select the file explicitly:
@@ -67,8 +71,8 @@ docker compose --env-file docker/.env -f docker/compose.yaml up --build -d
 ```
 
 Changing `USER_SHELL` or `SENSU_VERSION` requires rebuilding the image. The
-selected shell must be installed in the image; the current Dockerfile does not
-install zsh. `USER_SHELL` sets the account's login shell, not the command used
+selected shell must be installed in the image; bash and zsh are included.
+`USER_SHELL` sets the account's login shell, not the command used
 by `docker compose exec sensu bash` or the container entrypoint.
 
 Open <http://localhost:3000> and select namespace `dev`.
@@ -154,7 +158,60 @@ checkout. Command wrappers execute the scripts from the live checkout, including
 scripts whose host executable bit is not set.
 
 The unit tests run from `/tmp` because some tests create temporary configuration
-files in their working directory and the checkout mount is read-only.
+files in their working directory and `/workspace` is mounted read-only.
+
+## Python environments and writable development paths
+
+The default working directory is `/home/user`. The image includes two separate
+Python environments:
+
+| Environment | Interpreter | Purpose |
+| --- | --- | --- |
+| `/opt/poetry-tool` | Python 3.12 | Runs Poetry 2 through `/usr/local/bin/poetry` |
+| `/opt/argo-scg` | Python 3.9 | Available for editable or wheel installation of SCG |
+
+Neither environment is activated automatically. The default `PATH` puts the
+system commands and `/usr/local/bin` source wrappers before `/opt/argo-scg/bin`.
+The Sensu entrypoint and wrappers therefore use the system `python3` unless you
+explicitly change their execution environment.
+
+Compose also provides these host mounts:
+
+| Container path | Host source | Access |
+| --- | --- | --- |
+| `/workspace` | Repository checkout | Read-only |
+| `/home/user/argo-scg-source` | Same repository checkout | Read-write |
+| `/mnt` | Host home directory | Read-write |
+| `/home/user/.zsh_history` | Host `~/.docker_zsh_history` file | Read-write |
+
+Create the history file before starting Compose, as shown above. Changes through
+the writable mounts affect the corresponding host files.
+
+To open a shell as the development account in the writable checkout:
+
+```sh
+docker compose exec --user user -w /home/user/argo-scg-source sensu bash
+```
+
+To install an editable package into the precreated SCG environment, use the
+default root exec user, since its existing environment subdirectories are
+root-owned:
+
+```sh
+docker compose exec -w /home/user/argo-scg-source sensu \
+  /opt/argo-scg/bin/python -m pip install -e .
+docker compose exec sensu /opt/argo-scg/bin/python -m pip check
+```
+
+When working interactively, `source /opt/argo-scg/bin/activate` selects that
+environment's Python and installed commands. Console entry points installed by
+pip follow `pyproject.toml`; the `/usr/local/bin` source wrappers are created
+separately by the Dockerfile.
+
+Editable builds resolve the version from `argo_scg.spec` next to `version.py`,
+fall back to its `VERSION` constant if the spec is absent, and honor `BUILD_VER`
+when set. The package description is a single line so setuptools can write a
+valid metadata summary.
 
 ## Develop SCG with live source edits
 
@@ -171,10 +228,10 @@ tests/               ---------->  /workspace/tests/
 docker/fixtures/     ---------->  /workspace/docker/fixtures/
 ```
 
-The `:ro` mount prevents container processes from writing to the checkout. You
-can still edit the files normally with your host editor. The mount covers the
-source snapshot copied into the image, so rebuilding is unnecessary for ordinary
-SCG source edits.
+The `:ro` mount prevents writes through `/workspace`; use your host editor or
+`/home/user/argo-scg-source` to edit the checkout. Both mounts refer to the same
+host files. The mount covers the source snapshot copied into the image, so
+rebuilding is unnecessary for ordinary SCG source edits.
 
 Each new SCG command starts a Python process that imports your current code.
 Existing running Python processes do not automatically reload their imports.
