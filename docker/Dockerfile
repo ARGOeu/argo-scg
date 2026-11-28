@@ -68,23 +68,24 @@ RUN curl --fail --show-error --location \
        "sensu-go-cli${SENSU_VERSION:+-${SENSU_VERSION}}" \
     && dnf clean all
 
-WORKDIR /workspace
+WORKDIR /home/user
 COPY modules/ /workspace/modules/
 COPY exec/ /workspace/exec/
 COPY tests/ /workspace/tests/
 COPY docker/ /workspace/docker/
 RUN mkdir -p /opt/scg-source /var/log/argo-scg /etc/argo-scg /var/lib/scg-dev \
-    && ln -s /workspace/modules /opt/scg-source/argo_scg \
-    && for script in /workspace/exec/*; do \
-         name=$(basename "$script"); \
-         printf '#!/bin/sh\nexec python3 "/workspace/exec/%s" "$@"\n' "$name" > "/usr/local/bin/$name"; \
-         chmod +x "/usr/local/bin/$name"; \
-       done
+    && ln -s /workspace/modules /opt/scg-source/argo_scg
+
+RUN sudo python3.9 -m venv /opt/argo-scg/
+RUN sudo sh -c '\
+  . /opt/argo-scg/bin/activate \
+  && pip install -U pip'
+RUN chown user:user /home/user
 
 ENV PYTHONPATH=/opt/scg-source \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/argo-scg/bin/
 
 EXPOSE 3000 8080 8081
 ENTRYPOINT ["python3", "/workspace/docker/start.py"]
