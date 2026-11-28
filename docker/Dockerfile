@@ -5,14 +5,61 @@ ARG USER_SHELL=/bin/bash
 RUN groupadd -g 1000 user \
     && useradd -u 1000 -g 1000 -m -d /home/user -s "${USER_SHELL}" user
 
+RUN dnf -y install epel-release rocky-repos && \
+    dnf -y install \
+      ack \
+      ca-certificates \
+      ctags \
+      curl-minimal \
+      git \
+      glibc-all-langpacks \
+      iproute \
+      less \
+      make \
+      mc \
+      net-tools \
+      passwd \
+      procps-ng \
+      python3 \
+      python3-build \
+      python3-devel \
+      python3-installer \
+      python3-pip \
+      python3-requests \
+      python3-rpm-generators \
+      python3-setuptools \
+      python3-toml \
+      python3.12 \
+      rpmdevtools \
+      sudo \
+      the_silver_searcher \
+      tmux \
+      vifm \
+      vim \
+      wget \
+      yum-utils \
+      zsh
+
 RUN passwd -d root
 RUN echo "user ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
 RUN echo "Defaults	env_keep += \"PYTHONPATH\"" >> /etc/sudoers
+RUN sudo chmod 0400 /etc/shadow
+
+RUN sudo python3.12 -m venv /opt/poetry-tool/
+RUN sudo sh -c '\
+  . /opt/poetry-tool/bin/activate \
+  && pip install -U pip \
+  && pip install -U setuptools \
+  && pip install -U poetry==2.*'
+RUN sudo ln -s /opt/poetry-tool/bin/poetry /usr/local/bin/
+WORKDIR /home/user
+
+RUN curl -sfL https://git.io/chezmoi | sh
+COPY docker/chezmoi-config-apply.sh /home/user
 
 # Leave empty for the current stable RPMs, or pass e.g. --build-arg SENSU_VERSION=6.15.0.
 ARG SENSU_VERSION=""
-RUN dnf -y install ca-certificates curl-minimal python3 python3-requests procps-ng iproute less \
-    && curl --fail --show-error --location \
+RUN curl --fail --show-error --location \
        'https://packagecloud.io/install/repositories/sensu/stable/config_file.repo?os=el&dist=9&source=script' \
        --output /etc/yum.repos.d/sensu.repo \
     && mkdir -p /etc/init.d \
