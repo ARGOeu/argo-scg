@@ -1,6 +1,7 @@
 """Supervise a single-container Sensu sandbox without systemd."""
 import configparser
 import os
+import pwd
 import signal
 import subprocess
 import time
@@ -11,7 +12,30 @@ import requests
 ROOT = Path(__file__).resolve().parent
 STATE = Path("/var/lib/scg-dev")
 API = "http://127.0.0.1:8080"
+LOGDIR = Path("/var/log/argo-scg")
 children = []
+
+
+def share_with_user(path, gid, mode):
+    os.chown(path, -1, gid)
+    path.chmod(mode)
+
+
+def prepare_user_access():
+    developer = pwd.getpwnam("user")
+    STATE.mkdir(parents=True, exist_ok=True)
+    share_with_user(STATE, developer.pw_gid, 0o750)
+    LOGDIR.mkdir(parents=True, exist_ok=True)
+    share_with_user(LOGDIR, developer.pw_gid, 0o2770)
+    # Default ACLs keep root- and user-created logs writable by both accounts,
+    # including after rotation, regardless of a command's inherited umask.
+    subprocess.run([
+        "setfacl", "-m", "d:u::rwx,d:g::rwx,d:o::---", str(LOGDIR),
+    ], check=True, timeout=10)
+    for logfile in LOGDIR.glob("argo-scg.log*"):
+        if logfile.is_file():
+            share_with_user(logfile, developer.pw_gid, 0o660)
+    return developer
 
 
 def start(*command):
@@ -40,7 +64,7 @@ def stop(signum=None, frame=None):
 
 
 def main():
-    STATE.mkdir(parents=True, exist_ok=True)
+    developer = prepare_user_access()
     (STATE / "ready").unlink(missing_ok=True)
     os.environ.setdefault("SENSU_BACKEND_CLUSTER_ADMIN_USERNAME", "admin")
     os.environ.setdefault("SENSU_BACKEND_CLUSTER_ADMIN_PASSWORD", "scg-dev-password")
@@ -68,17 +92,22 @@ def main():
         response.raise_for_status()
         key = response.headers["Location"].rstrip("/").rsplit("/", 1)[-1]
         key_file.write_text(key + "\n")
-        key_file.chmod(0o600)
+    share_with_user(key_file, developer.pw_gid, 0o640)
     headers = {"Authorization": f"Key {key}"}
     response = requests.put(
         API + "/api/core/v2/namespaces/dev", headers=headers,
         json={"name": "dev"}, timeout=10,
     )
     response.raise_for_status()
-    subprocess.run([
+    configure = [
         "sensuctl", "configure", "-n", "--url", API,
         "--username", username, "--password", password, "--namespace", "dev",
-    ], check=True, timeout=30)
+    ]
+    subprocess.run(configure, check=True, timeout=30)
+    subprocess.run(
+        ["sudo", "-H", "-u", developer.pw_name, "--", *configure],
+        check=True, timeout=30,
+    )
 
     config_path = STATE / "scg.conf"
     config = configparser.ConfigParser()
@@ -97,7 +126,7 @@ def main():
     config["GENERAL"]["sensu_token"] = key
     with config_path.open("w") as output:
         config.write(output)
-    config_path.chmod(0o600)
+    share_with_user(config_path, developer.pw_gid, 0o660)
     link = Path("/etc/argo-scg/scg.conf")
     if not link.is_symlink():
         link.symlink_to(config_path)

@@ -88,7 +88,8 @@ embedded etcd ports are not published. No systemd or privileged container is
 needed. The processes run as root inside this development container, including
 the probes. The Dockerfile also creates a `user` account with UID/GID 1000;
 creating that account does not switch the entrypoint or default exec user away
-from root.
+from root. Startup prepares the SCG configuration, logs, and a separate
+`sensuctl` profile for `user`, so development commands do not require sudo.
 
 The entrypoint initializes the backend, creates an API key and namespace, starts
 the agent, waits for its registration, and loads the demo on the first start.
@@ -152,7 +153,7 @@ docker compose exec sensu bash
 docker compose exec -w /tmp sensu python3 -m unittest discover -s /workspace/tests
 ```
 
-Python imports are directed through `/opt/scg-source/argo_scg`, a symlink to
+Python imports are directed through `/opt/scg-install/argo_scg`, a symlink to
 `/workspace/modules`. No untracked `argo_scg` symlink is required in the host
 checkout. Command wrappers execute the scripts from the live checkout, including
 scripts whose host executable bit is not set.
@@ -193,14 +194,13 @@ To open a shell as the development account in the writable checkout:
 docker compose exec --user user -w /home/user/argo-scg-source sensu bash
 ```
 
-To install an editable package into the precreated SCG environment, use the
-default root exec user, since its existing environment subdirectories are
-root-owned:
+The precreated SCG environment is owned recursively by `user`. To install an
+editable package there:
 
 ```sh
-docker compose exec -w /home/user/argo-scg-source sensu \
+docker compose exec --user user -w /home/user/argo-scg-source sensu \
   /opt/argo-scg/bin/python -m pip install -e .
-docker compose exec sensu /opt/argo-scg/bin/python -m pip check
+docker compose exec --user user sensu /opt/argo-scg/bin/python -m pip check
 ```
 
 When working interactively, `source /opt/argo-scg/bin/activate` selects that
@@ -379,13 +379,46 @@ before running synchronization or smoke checks.
 
 Generated configuration is `/etc/argo-scg/scg.conf`, a symlink to
 `/var/lib/scg-dev/scg.conf`. The generated API key is stored at
-`/var/lib/scg-dev/api-key`. Both are readable only by root inside the container.
-Neither is written into the checkout or baked into the image.
+`/var/lib/scg-dev/api-key`. Startup shares these paths with the development
+user's group, without making them world-readable:
+
+| Path | Permissions | Development-user access |
+| --- | --- | --- |
+| `/var/lib/scg-dev` | `0750`, group `user` | Traverse and list |
+| `/var/lib/scg-dev/scg.conf` | `0660`, group `user` | Read and update the existing config |
+| `/var/lib/scg-dev/api-key` | `0640`, group `user` | Read |
+| `/var/log/argo-scg` | `2770`, group `user`, default ACL | Write logs and rotate them |
+
+Existing SCG log files are made group-writable. The directory's setgid bit and
+default ACL preserve group write access when either root or `user` creates new
+log files, including during rotation. The Dockerfile installs the `acl` tools
+used for this setup.
+
+The API key and generated config are not written into the checkout or baked
+into the image. These permissions are reapplied on every startup, including
+when an older dev-state volume contains root-only files.
+
+Startup also runs `sensuctl configure` separately for root and `user`, using
+their own home directories. Both profiles are refreshed on each startup; there
+is no need to copy root's cached tokens or invoke `sudo sensuctl`.
 
 ```sh
-docker compose exec sensu cat /etc/argo-scg/scg.conf
-docker compose exec sensu sensuctl config view
+docker compose exec --user user sensu sensuctl namespace list
+docker compose exec --user user sensu sensuctl config view
+docker compose exec --user user sensu python3 /workspace/docker/sync.py
+docker compose exec --user user sensu python3 /workspace/docker/smoke.py
 ```
+
+After updating `start.py` in a bind-mounted checkout, restart the container and
+wait for the startup completion message to repair existing permissions and
+configure both profiles. Rebuild first if your older image lacks `setfacl`:
+
+```sh
+docker compose up --build -d --force-recreate
+docker compose logs -f sensu
+```
+
+Keep the named volumes; no database reset is needed for this permission fix.
 
 Use the key with the host API, for example:
 

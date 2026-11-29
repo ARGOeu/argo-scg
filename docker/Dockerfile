@@ -8,6 +8,7 @@ RUN groupadd -g 1000 user \
 RUN dnf -y install epel-release rocky-repos && \
     dnf -y install \
       ack \
+      acl \
       ca-certificates \
       ctags \
       curl-minimal \
