@@ -399,8 +399,12 @@ into the image. These permissions are reapplied on every startup, including
 when an older dev-state volume contains root-only files.
 
 Startup also runs `sensuctl configure` separately for root and `user`, using
-their own home directories. Both profiles are refreshed on each startup; there
-is no need to copy root's cached tokens or invoke `sudo sensuctl`.
+their own home directories. It then configures both profiles to authenticate
+with the validated SCG API key and removes cached access/refresh tokens. This
+avoids refresh-token failures during development. Both profiles are refreshed
+on each startup; there is no need to copy root's cached tokens or invoke
+`sudo sensuctl`. The API key must remain valid in the backend; startup replaces
+it if validation fails.
 
 ```sh
 docker compose exec --user user sensu sensuctl namespace list

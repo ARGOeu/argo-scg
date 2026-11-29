@@ -1,5 +1,6 @@
 """Supervise a single-container Sensu sandbox without systemd."""
 import configparser
+import json
 import os
 import pwd
 import signal
@@ -19,6 +20,17 @@ children = []
 def share_with_user(path, gid, mode):
     os.chown(path, -1, gid)
     path.chmod(mode)
+
+
+def configure_cli_api_key(home, key):
+    cluster_path = Path(home) / ".config/sensu/sensuctl/cluster"
+    cluster = json.loads(cluster_path.read_text())
+    cluster["APIKey"] = key
+    for field in ("access_token", "refresh_token", "expires_at"):
+        cluster.pop(field, None)
+    # Writing in place preserves the profile's owner, including for user.
+    cluster_path.write_text(json.dumps(cluster, indent=2) + "\n")
+    cluster_path.chmod(0o600)
 
 
 def prepare_user_access():
@@ -108,6 +120,9 @@ def main():
         ["sudo", "-H", "-u", developer.pw_name, "--", *configure],
         check=True, timeout=30,
     )
+    # Use the same validated API key as SCG instead of cached login tokens.
+    configure_cli_api_key(Path.home(), key)
+    configure_cli_api_key(developer.pw_dir, key)
 
     config_path = STATE / "scg.conf"
     config = configparser.ConfigParser()
