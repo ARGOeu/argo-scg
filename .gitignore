@@ -5,6 +5,12 @@
 argo_scg
 argo_scg.egg-info
 
+# Temporary script symlinks created by make create-links
+/exec/scg_ack.py
+/exec/scg_reload.py
+/exec/scg_run_check.py
+/exec/sensu_events.py
+
 __pycache__
 build
 dist
