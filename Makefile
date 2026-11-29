@@ -6,12 +6,12 @@ EXEC_LINKS=scg-ack.py:scg_ack.py scg-reload.py:scg_reload.py \
 
 .PHONY: srpm rpm wheel-prod sdist editable_install wheel-devel test clean create_links remove_links
 
-create_links:
+create-links:
 	@set -e; for mapping in ${EXEC_LINKS}; do \
 		ln -sfn "$${mapping%:*}" "exec/$${mapping#*:}"; \
 	done
 
-remove_links:
+remove-links:
 	@set -e; for mapping in ${EXEC_LINKS}; do \
 		link="exec/$${mapping#*:}"; \
 		if [ -L "$$link" ]; then rm -- "$$link"; fi; \
@@ -34,11 +34,11 @@ sdist: clean
 	BUILD_VER=${PKGVERSION} poetry run python3 -m build -s
 	mv -f dist/*.tar.gz .
 
-editable_install: create_links
+editable-install: create_links
 	pip install -e .
 
 wheel-devel: clean
-	+${MAKE} create_links
+	+${MAKE} create-links
 	@if [ -z "$$BUILD_VER" ]; then \
         export BUILD_VER=$$(grep "VERSION.=" version.py \
 			| awk '{print $$3}' \
@@ -51,7 +51,7 @@ wheel-devel: clean
 	poetry install --no-root --with devel; \
     poetry run python3 -m build -w
 	mv -f dist/*.whl .
-	+${MAKE} remove_links
+	+${MAKE} remove-links
 
 test:
 	poetry run pytest -v
