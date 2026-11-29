@@ -85,7 +85,7 @@ RUN sudo python3.9 -m venv /opt/argo-scg/
 RUN sudo sh -c '\
   . /opt/argo-scg/bin/activate \
   && pip install -U pip'
-RUN chown user:user -R /opt/argo-scg
+RUN chown user:user -R /opt/argo-scg /var/log/argo-scg /etc/argo-scg
 
 ENV PYTHONPATH=/opt/scg-install \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -43,6 +43,7 @@ packages = [
 	'argo_scg',
 	'argo_scg.exec'
 ]
+include-package-data = true
 
 [tool.setuptools.package-dir]
 argo_scg = "modules/"

@@ -1,6 +1,23 @@
 SPECFILE=argo_scg.spec
 PKGVERSION=$(shell grep -s '^Version:' $(SPECFILE) | sed -e 's/Version: *//')
 SDISTFILE=argo_scg-${PKGVERSION}.tar.gz
+EXEC_LINKS=scg-ack.py:scg_ack.py scg-reload.py:scg_reload.py \
+           scg-run-check:scg_run_check.py sensu-events:sensu_events.py
+
+.PHONY: srpm rpm wheel-prod sdist editable_install wheel-devel test clean create_links remove_links
+
+create_links:
+	@set -e; for mapping in ${EXEC_LINKS}; do \
+		ln -sfn "$${mapping%:*}" "exec/$${mapping#*:}"; \
+	done
+
+remove_links:
+	@set -e; for mapping in ${EXEC_LINKS}; do \
+		link="exec/$${mapping#*:}"; \
+		if [ -L "$$link" ]; then rm -- "$$link"; fi; \
+	done
+
+.DEFAULT_GOAL := srpm
 
 srpm: sdist
 	rpmbuild -ts --define='dist .el9' ${SDISTFILE}
@@ -17,12 +34,11 @@ sdist: clean
 	BUILD_VER=${PKGVERSION} poetry run python3 -m build -s
 	mv -f dist/*.tar.gz .
 
+editable_install: create_links
+	pip install -e .
+
 wheel-devel: clean
-	# needed in pyproject.toml projects.scripts
-	ln -s ${PWD}/exec/scg-ack.py ${PWD}/exec/scg_ack.py
-	ln -s ${PWD}/exec/scg-reload.py ${PWD}/exec/scg_reload.py
-	ln -s ${PWD}/exec/scg-run-check ${PWD}/exec/scg_run_check.py
-	ln -s ${PWD}/exec/sensu-events ${PWD}/exec/sensu_events.py
+	+${MAKE} create_links
 	@if [ -z "$$BUILD_VER" ]; then \
         export BUILD_VER=$$(grep "VERSION.=" version.py \
 			| awk '{print $$3}' \
@@ -35,12 +51,12 @@ wheel-devel: clean
 	poetry install --no-root --with devel; \
     poetry run python3 -m build -w
 	mv -f dist/*.whl .
-	find exec/ -type l -exec rm -rf {} \;
+	+${MAKE} remove_links
 
 test:
 	poetry run pytest -v
 
-clean:
+clean: remove_links
 	rm -rf ${SDISTFILE}
 	rm -f MANIFEST
 	rm -rf dist
@@ -50,4 +66,3 @@ clean:
 	rm -rf dist build
 	rm -rf __pycache__/
 	rm -rf **/*__pycache__*
-	find exec/ -type l -exec rm -rf {} \;
