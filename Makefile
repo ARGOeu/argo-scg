@@ -4,7 +4,7 @@ SDISTFILE=argo_scg-${PKGVERSION}.tar.gz
 EXEC_LINKS=scg-ack.py:scg_ack.py scg-reload.py:scg_reload.py \
            scg-run-check:scg_run_check.py sensu-events:sensu_events.py
 
-.PHONY: srpm rpm wheel-prod sdist editable_install wheel-devel test clean create_links remove_links
+.PHONY: srpm rpm wheel-prod sdist editable-install wheel-devel test clean create-links remove-links
 
 create-links:
 	@set -e; for mapping in ${EXEC_LINKS}; do \
@@ -34,7 +34,7 @@ sdist: clean
 	BUILD_VER=${PKGVERSION} poetry run python3 -m build -s
 	mv -f dist/*.tar.gz .
 
-editable-install: create_links
+editable-install: create-links
 	pip install -e .
 
 wheel-devel: clean
@@ -56,7 +56,7 @@ wheel-devel: clean
 test:
 	poetry run pytest -v
 
-clean: remove_links
+clean: remove-links
 	rm -rf ${SDISTFILE}
 	rm -f MANIFEST
 	rm -rf dist
