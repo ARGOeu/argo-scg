@@ -22,6 +22,24 @@ def share_with_user(path, gid, mode):
     path.chmod(mode)
 
 
+def register_api_key(username, bearer, gid):
+    key_file = STATE / "api-key"
+    key = key_file.read_text().strip() if key_file.exists() else ""
+    if not key or not requests.get(
+        API + "/api/core/v2/namespaces", headers={"Authorization": f"Key {key}"},
+        timeout=5,
+    ).ok:
+        response = requests.post(
+            API + "/api/core/v2/apikeys", headers=bearer,
+            json={"username": username}, timeout=10,
+        )
+        response.raise_for_status()
+        key = response.headers["Location"].rstrip("/").rsplit("/", 1)[-1]
+        key_file.write_text(key + "\n")
+    share_with_user(key_file, gid, 0o640)
+    return key
+
+
 def configure_cli_api_key(home, key):
     cluster_path = Path(home) / ".config/sensu/sensuctl/cluster"
     cluster = json.loads(cluster_path.read_text())
@@ -99,20 +117,7 @@ def main():
     response.raise_for_status()
     bearer = {"Authorization": "Bearer " + response.json()["access_token"]}
     (STATE / "initialized").touch()
-    key_file = STATE / "api-key"
-    key = key_file.read_text().strip() if key_file.exists() else ""
-    if not key or not requests.get(
-        API + "/api/core/v2/namespaces", headers={"Authorization": f"Key {key}"},
-        timeout=5,
-    ).ok:
-        response = requests.post(
-            API + "/api/core/v2/apikeys", headers=bearer,
-            json={"username": username}, timeout=10,
-        )
-        response.raise_for_status()
-        key = response.headers["Location"].rstrip("/").rsplit("/", 1)[-1]
-        key_file.write_text(key + "\n")
-    share_with_user(key_file, developer.pw_gid, 0o640)
+    key = register_api_key(username, bearer, developer.pw_gid)
     headers = {"Authorization": f"Key {key}"}
     create_dev_namespace(headers)
     configure = [
