@@ -59,6 +59,30 @@ def create_dev_namespace(headers):
     response.raise_for_status()
 
 
+def generate_scg_config(key, gid):
+    config_path = STATE / "scg.conf"
+    config = configparser.ConfigParser()
+    if config_path.exists():
+        config.read(config_path)
+    else:
+        config.read_dict({
+            "GENERAL": {"webapi_url": "http://127.0.0.1:8000"},
+            "dev": {
+                "poem_url": "http://127.0.0.1:8000", "poem_token": "local-fixture",
+                "webapi_token": "local-fixture", "metricprofiles": "SCG_DEV",
+                "publish": "false", "namespace": "dev",
+            },
+        })
+    config["GENERAL"]["sensu_url"] = API
+    config["GENERAL"]["sensu_token"] = key
+    with config_path.open("w") as output:
+        config.write(output)
+    share_with_user(config_path, gid, 0o660)
+    link = Path("/etc/argo-scg/scg.conf")
+    if not link.is_symlink():
+        link.symlink_to(config_path)
+
+
 def prepare_user_access():
     developer = pwd.getpwnam("user")
     STATE.mkdir(parents=True, exist_ok=True)
@@ -133,27 +157,7 @@ def main():
     configure_cli_api_key(Path.home(), key)
     configure_cli_api_key(developer.pw_dir, key)
 
-    config_path = STATE / "scg.conf"
-    config = configparser.ConfigParser()
-    if config_path.exists():
-        config.read(config_path)
-    else:
-        config.read_dict({
-            "GENERAL": {"webapi_url": "http://127.0.0.1:8000"},
-            "dev": {
-                "poem_url": "http://127.0.0.1:8000", "poem_token": "local-fixture",
-                "webapi_token": "local-fixture", "metricprofiles": "SCG_DEV",
-                "publish": "false", "namespace": "dev",
-            },
-        })
-    config["GENERAL"]["sensu_url"] = API
-    config["GENERAL"]["sensu_token"] = key
-    with config_path.open("w") as output:
-        config.write(output)
-    share_with_user(config_path, developer.pw_gid, 0o660)
-    link = Path("/etc/argo-scg/scg.conf")
-    if not link.is_symlink():
-        link.symlink_to(config_path)
+    generate_scg_config(key, developer.pw_gid)
 
     start("python3", str(ROOT / "fixtures.py"))
     start("sensu-agent", "start", "--config-file", str(ROOT / "agent.yml"))
