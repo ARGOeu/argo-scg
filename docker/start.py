@@ -33,6 +33,14 @@ def configure_cli_api_key(home, key):
     cluster_path.chmod(0o600)
 
 
+def create_dev_namespace(headers):
+    response = requests.put(
+        API + "/api/core/v2/namespaces/dev", headers=headers,
+        json={"name": "dev"}, timeout=10,
+    )
+    response.raise_for_status()
+
+
 def prepare_user_access():
     developer = pwd.getpwnam("user")
     STATE.mkdir(parents=True, exist_ok=True)
@@ -106,11 +114,7 @@ def main():
         key_file.write_text(key + "\n")
     share_with_user(key_file, developer.pw_gid, 0o640)
     headers = {"Authorization": f"Key {key}"}
-    response = requests.put(
-        API + "/api/core/v2/namespaces/dev", headers=headers,
-        json={"name": "dev"}, timeout=10,
-    )
-    response.raise_for_status()
+    create_dev_namespace(headers)
     configure = [
         "sensuctl", "configure", "-n", "--url", API,
         "--username", username, "--password", password, "--namespace", "dev",
