@@ -125,6 +125,14 @@ def stop(signum=None, frame=None):
     raise SystemExit(0)
 
 
+def register_agent(headers):
+    start("sensu-agent", "start", "--config-file", str(ROOT / "agent.yml"))
+    wait_for("agent registration", lambda: requests.get(
+        API + "/api/core/v2/namespaces/dev/entities/scg-dev-agent",
+        headers=headers, timeout=2,
+    ).ok)
+
+
 def main():
     developer = prepare_user_access()
     (STATE / "ready").unlink(missing_ok=True)
@@ -160,14 +168,10 @@ def main():
     generate_scg_config(key, developer.pw_gid)
 
     start("python3", str(ROOT / "fixtures.py"))
-    start("sensu-agent", "start", "--config-file", str(ROOT / "agent.yml"))
     wait_for("fixture HTTP service", lambda: requests.get(
         "http://127.0.0.1:8000/probe/health", timeout=2,
     ).ok)
-    wait_for("agent registration", lambda: requests.get(
-        API + "/api/core/v2/namespaces/dev/entities/scg-dev-agent",
-        headers=headers, timeout=2,
-    ).ok)
+    register_agent(headers)
     if not (STATE / "demo-loaded").exists():
         subprocess.run(["python3", str(ROOT / "sync.py")], check=True, timeout=90)
         (STATE / "demo-loaded").touch()
