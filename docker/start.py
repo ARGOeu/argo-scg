@@ -51,6 +51,30 @@ def configure_cli_api_key(home, key):
     cluster_path.chmod(0o600)
 
 
+def configure_sensuctl(username, password, key, developer):
+    configure = [
+        "sensuctl", "configure", "-n", "--url", API,
+        "--username", username, "--password", password, "--namespace", "dev",
+    ]
+    subprocess.run(configure, check=True, timeout=30)
+    subprocess.run(
+        configure,
+        user=developer.pw_uid,
+        group=developer.pw_gid,
+        extra_groups=os.getgrouplist(developer.pw_name, developer.pw_gid),
+        env={
+            **os.environ,
+            "HOME": developer.pw_dir,
+            "USER": developer.pw_name,
+            "LOGNAME": developer.pw_name,
+        },
+        check=True, timeout=30,
+    )
+    # Use the same validated API key as SCG instead of cached login tokens.
+    configure_cli_api_key(Path.home(), key)
+    configure_cli_api_key(developer.pw_dir, key)
+
+
 def create_dev_namespace(headers):
     response = requests.put(
         API + "/api/core/v2/namespaces/dev", headers=headers,
@@ -159,18 +183,7 @@ def main():
     key = register_api_key(username, bearer, developer.pw_gid)
     headers = {"Authorization": f"Key {key}"}
     create_dev_namespace(headers)
-    configure = [
-        "sensuctl", "configure", "-n", "--url", API,
-        "--username", username, "--password", password, "--namespace", "dev",
-    ]
-    subprocess.run(configure, check=True, timeout=30)
-    subprocess.run(
-        ["sudo", "-H", "-u", developer.pw_name, "--", *configure],
-        check=True, timeout=30,
-    )
-    # Use the same validated API key as SCG instead of cached login tokens.
-    configure_cli_api_key(Path.home(), key)
-    configure_cli_api_key(developer.pw_dir, key)
+    configure_sensuctl(username, password, key, developer)
 
     generate_scg_config(key, developer.pw_gid)
 
