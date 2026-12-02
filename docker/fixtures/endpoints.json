@@ -1,0 +1,28 @@
+[
+  {
+    "group": "SCG development",
+    "type": "SERVICEGROUPS",
+    "service": "scg.dev.http",
+    "hostname": "fallback.local_endpoint-id",
+    "notifications": {},
+    "tags": {
+      "hostname": "fallback.local",
+      "info_URL": "http://127.0.0.1:8000/probe/health",
+      "info_ext_URL": "http://127.0.0.1:8000/probe/health",
+      "monitored": "1"
+    }
+  },
+  {
+    "group": "SCG development",
+    "type": "SERVICEGROUPS",
+    "service": "scg.dev.http",
+    "hostname": "override.local_endpoint-id",
+    "notifications": {},
+    "tags": {
+      "hostname": "override.local",
+      "info_URL": "http://127.0.0.1:8000/probe/health",
+      "info_ext_URL": "http://127.0.0.1:8000/probe/health",
+      "monitored": "1"
+    }
+  }
+]

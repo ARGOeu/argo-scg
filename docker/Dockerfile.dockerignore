@@ -1,0 +1,12 @@
+**
+!modules/
+!modules/**
+!exec/
+!exec/**
+!tests/
+!tests/**
+!docker/
+!docker/**
+**/__pycache__/
+**/*.pyc
+docker/.env

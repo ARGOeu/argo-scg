@@ -1,0 +1,6 @@
+[
+  {
+    "name": "SCG_DEV",
+    "services": [{"service": "scg.dev.http", "metrics": ["scg.dev.url"]}]
+  }
+]

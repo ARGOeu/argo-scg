@@ -1,0 +1,58 @@
+[project]
+name = "argo-scg"
+dynamic = ["version"]
+license = "Apache-2.0"
+readme = "README.md"
+authors = [
+	{ name = "Katarina Zailac", email ="kzailac@srce.hr" },
+	{ name = "Adam Ergotic", email ="aergotic@srce.hr" },
+	{ name = "Daniel Vrcic", email ="dvrcic@srce.hr" }
+]
+description = "Tool that generates configuration for Sensu entities, checks and namespaces on ARGO mon boxes."
+# pin the version to match Rocky 9 python3-requests pkg
+dependencies = [
+   "requests == 2.25.1"
+]
+requires-python = ">=3.9"
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.9"
+requests = "^2.25"
+
+[tool.poetry.group.devel.dependencies]
+build = "*"
+pdbpp = "*"
+setuptools = "*"
+
+[project.scripts]
+"scg-reload" = "argo_scg.exec.scg_reload:main"
+"scg-ack" = "argo_scg.exec.scg_ack:main"
+"sensu-events" = "argo_scg.exec.sensu_events:main"
+"scg-run-check" = "argo_scg.exec.scg_run_check:main"
+"sensu2publisher" = "argo_scg.exec.sensu2publisher:main"
+
+[tool.setuptools]
+packages = [
+	'argo_scg',
+	'argo_scg.exec'
+]
+
+[tool.setuptools.package-dir]
+argo_scg = "modules/"
+"argo_scg.exec" = "exec/"
+
+[tool.setuptools.data-files]
+"" = ["pyproject.toml", "poetry.lock"]
+"etc" = [
+	"config/scg.conf"
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "version.vernum" }
