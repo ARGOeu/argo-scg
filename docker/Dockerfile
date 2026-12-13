@@ -55,8 +55,14 @@ RUN sudo sh -c '\
 RUN sudo ln -s /opt/poetry-tool/bin/poetry /usr/local/bin/
 WORKDIR /home/user
 
-RUN curl -sfL https://git.io/chezmoi | sh
-COPY docker/chezmoi-config-apply.sh /home/user
+ARG DOTFILES=false
+RUN --mount=type=bind,source=docker/chezmoi-config-apply.sh,target=/tmp/chezmoi-config-apply.sh \
+    if [ "${DOTFILES}" = "true" ]; then \
+      curl -sfL https://git.io/chezmoi -o /tmp/chezmoi-install.sh \
+      && sh /tmp/chezmoi-install.sh \
+      && rm /tmp/chezmoi-install.sh \
+      && cp /tmp/chezmoi-config-apply.sh /home/user/chezmoi-config-apply.sh; \
+    fi
 
 # Leave empty for the current stable RPMs, or pass e.g. --build-arg SENSU_VERSION=6.15.0.
 ARG SENSU_VERSION=""

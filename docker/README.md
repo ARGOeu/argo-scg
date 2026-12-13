@@ -93,7 +93,7 @@ Useful settings include:
 | `SENSU_AGENT_PORT`     | `8081`             | Host port for the backend WebSocket listener                                            |
 | `SENSU_VERSION`        | empty              | Optional Sensu RPM version to install at build time                                     |
 | `USER_SHELL`           | `/bin/bash`        | Login shell assigned to the image's `user` account at build time                        |
-| `DOTFILES`             | `false`            | Reserved example setting; currently not connected to a build argument or startup action |
+| `DOTFILES`             | `false`            | Install chezmoi and copy its helper to `/home/user` only when set to `true` |
 
 Variables exported in your host shell take precedence over `.env`. When running
 from the repository root, you can select the file explicitly:
@@ -102,7 +102,7 @@ from the repository root, you can select the file explicitly:
 docker compose --env-file docker/.env -f docker/compose.yaml up --build -d
 ```
 
-Changing `USER_SHELL` or `SENSU_VERSION` requires rebuilding the image. The
+Changing `DOTFILES`, `USER_SHELL`, or `SENSU_VERSION` requires rebuilding the image. The
 selected shell must be installed in the image; bash and zsh are included.
 `USER_SHELL` sets the account's login shell, not the command used
 by `docker compose exec sensu bash` or the container entrypoint.
@@ -617,7 +617,8 @@ also pass `-v "$PWD:/workspace:ro"`.
 
 Plain `docker build` does not load `.env`. Pass build settings explicitly, for
 example `--build-arg USER_SHELL=/bin/bash` or
-`--build-arg SENSU_VERSION=6.15.0`. Without a live source mount, source changes
+`--build-arg SENSU_VERSION=6.15.0`. Use `--build-arg DOTFILES=true` to install
+chezmoi; this does not automatically apply dotfiles. Without a live source mount, source changes
 require rebuilding and recreating the container.
 
 ## References
