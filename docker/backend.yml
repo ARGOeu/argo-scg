@@ -1,0 +1,9 @@
+state-dir: /var/lib/sensu
+api-host: 0.0.0.0
+api-port: 8080
+api-url: http://127.0.0.1:8080
+agent-host: 0.0.0.0
+agent-port: 8081
+dashboard-host: 0.0.0.0
+dashboard-port: 3000
+log-level: info

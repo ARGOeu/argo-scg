@@ -1,0 +1,21 @@
+[
+  {
+    "scg.dev.url": {
+      "tags": [],
+      "probe": "python3",
+      "config": {
+        "path": "/usr/bin",
+        "timeout": "10",
+        "retryInterval": "1",
+        "maxCheckAttempts": "3",
+        "interval": "1"
+      },
+      "flags": {"NOHOSTNAME": "1", "NOTIMEOUT": "1"},
+      "dependency": {},
+      "attribute": {"URL": "--url"},
+      "parameter": {"/workspace/docker/check-dev-url.py": ""},
+      "parent": "",
+      "docurl": ""
+    }
+  }
+]

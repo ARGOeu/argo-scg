@@ -12,7 +12,18 @@ Component is supported on CentOS 7 and Rocky 9. RPM package and its dependencies
 yum install -y argo-scg
 ```
 
+## Development
+
+See the [development README](docker/README.md) for the local Sensu setup and
+[preparing an editable installation](docker/README.md#prepare-an-editable-installation)
+using the provided
+[`/opt/argo-scg` virtual environment](docker/README.md#python-environments-and-writable-development-paths).
+
 ## Configuration
+
+For a local Rocky 9 environment with a connected Sensu backend and agent, see
+the [Docker development setup](docker/README.md). It includes editable local
+POEM/WebAPI fixtures and a working ARGO-SCG example.
 
 Configuration is stored in file `/etc/argo-scg/scg.conf`. It consists of minimum of two sections: `[GENERAL]` section and at least one tenant section `[<tenant_name>]`. It is possible to have multiple tenant sections, one per each tenant you need to configure, each with tenant name set as section name. Tool will set up one namespace for each tenant in the configuration file.
 

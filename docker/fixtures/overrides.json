@@ -1,0 +1,14 @@
+{
+  "local": {
+    "global_attributes": [],
+    "host_attributes": [],
+    "metric_parameters": [
+      {
+        "hostname": "override.local_endpoint-id",
+        "metric": "scg.dev.url",
+        "parameter": "--url",
+        "value": "http://127.0.0.1:8000/probe/override"
+      }
+    ]
+  }
+}
